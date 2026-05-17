@@ -347,6 +347,8 @@ function combine(iter::AbstractCostBasedBottomUpIterator, state::GenericBUState)
     nonterminals_mask  = .~terminals_mask
     nonterminal_shapes = UniformHole.(partition(Hole(nonterminals_mask), grammar), ([],))
 
+    used_children = Set{AccessAddress}()
+
     # Iterate over shapes
     for shape in nonterminal_shapes
         child_types  = Tuple(grammar.childtypes[findfirst(shape.domain)])
@@ -372,13 +374,19 @@ function combine(iter::AbstractCostBasedBottomUpIterator, state::GenericBUState)
                 total_cost > get_measure_limit(iter) && continue
 
                 push!(state.combinations, CombineAddress(rule_idx, child_tuple) => total_cost)
+            end
 
-                for ch in child_tuple
-                    if ch.new_shape
-                        get_entries(bank, get_return_type(ch), get_measure(ch))[get_index(ch)].is_new = false
-                    end
+            for ch in child_tuple
+                if ch.new_shape
+                    push!(used_children, ch)
                 end
             end
+        end
+    end
+
+    for ch in used_children
+        if ch.new_shape
+            get_entries(bank, get_return_type(ch), get_measure(ch))[get_index(ch)].is_new = false
         end
     end
 
